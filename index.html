@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black"/>
+<meta name="apple-mobile-web-app-title" content="Carlo's Training"/>
+<meta name="theme-color" content="#0A0A0F"/>
+<title>Carlo's Training Plan</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{
+  background:#0A0A0F;
+  color:#E8E8F0;
+  font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  min-height:100vh;
+  padding-bottom:60px;
+  -webkit-text-size-adjust:100%;
+}
+.title-font{
+  font-family:'Arial Black','Arial Bold',Gadget,sans-serif;
+  font-weight:900;
+  letter-spacing:1px;
+  text-transform:uppercase;
+}
+.day{
+  border-radius:10px;padding:8px 3px 6px;
+  text-align:center;cursor:pointer;position:relative;
+  transition:transform 0.15s ease;
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.day:active{transform:scale(0.96);}
+.day.selected{box-shadow:0 0 0 2px #fff3;}
+.day.inactive{opacity:0.2;cursor:default;pointer-events:none;}
+.check-btn{
+  position:absolute;top:-8px;right:-8px;
+  width:24px;height:24px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:900;
+  cursor:pointer;border:2px solid;
+  transition:transform 0.2s ease;
+  touch-action:manipulation;
+  z-index:10;
+}
+.check-btn:active{transform:scale(0.85);}
+.week-pill{
+  border-radius:8px;padding:7px 11px;
+  font-size:10px;letter-spacing:1px;font-weight:700;
+  cursor:pointer;border:1px solid;
+  transition:all 0.2s;touch-action:manipulation;
+  text-transform:uppercase;
+}
+.week-pill:active{opacity:0.7;}
+.panel{border-radius:0 0 14px 14px;overflow:hidden;}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.slide-up{animation:slideUp 0.3s ease forwards;}
+.ex-row{border-radius:10px;padding:10px 12px;margin-bottom:7px;}
+.cue-tag{font-size:9px;background:#141420;padding:3px 8px;border-radius:20px;color:#555;display:inline-block;margin:2px 2px 0 0;}
+.big-check{
+  border-radius:10px;padding:9px 16px;
+  font-size:12px;font-weight:700;letter-spacing:1px;
+  cursor:pointer;border:2px solid;
+  touch-action:manipulation;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.big-check:active{opacity:0.8;transform:scale(0.97);}
+.confetti-wrap{position:fixed;pointer-events:none;z-index:9999;}
+.cp{position:absolute;width:7px;height:7px;border-radius:2px;}
+@keyframes cf{0%{opacity:1;transform:translateY(0) rotate(0);}100%{opacity:0;transform:translateY(-70px) rotate(400deg);}}
+@keyframes pop{0%{transform:scale(0.4);opacity:0;}60%{transform:scale(1.3);}100%{transform:scale(1);opacity:1;}}
+.popped{animation:pop 0.3s cubic-bezier(0.34,1.56,0.64,1);}
+</style>
+</head>
+<body>
+<div id="app" style="max-width:860px;margin:0 auto;padding:28px 14px 0;"></div>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────
+const MC={
+  chest:    {bg:"#FF4D4D",lt:"#FF4D4D15",label:"CHEST + TRICEPS"},
+  back:     {bg:"#4D9FFF",lt:"#4D9FFF15",label:"BACK + BICEPS"},
+  legs:     {bg:"#FFD700",lt:"#FFD70015",label:"LEGS"},
+  shoulders:{bg:"#BF5FFF",lt:"#BF5FFF15",label:"SHOULDERS"},
+  core:     {bg:"#FF8C42",lt:"#FF8C4215",label:"CORE + CONDITIONING"},
+  rest:     {bg:"#3A3A4A",lt:"#3A3A4A20",label:"REST"},
+};
+const WORKOUTS={
+  chest:{
+    warmup:["10 slow push-ups","12 light cable chest fly","1 light set Smith bench press - feel chest not shoulders"],
+    exercises:[
+      {name:"Smith Machine Bench Press",sets:"3x10",cues:["Feet flat","Bar to mid chest","2 sec down 1 sec up","Don't bounce"]},
+      {name:"Incline Dumbbell Press",sets:"3x10",cues:["Bench at 30 deg","Press slightly inward","Control descent"]},
+      {name:"Cable Chest Fly",sets:"3x12",cues:["Slight forward lean","Squeeze chest at center"]},
+      {name:"Cable Tricep Pushdown",sets:"3x12",cues:["Elbows glued to sides","Full lockout","Slow return"]},
+    ]
+  },
+  back:{
+    warmup:["10 light lat pulldowns","10 band pull-aparts or light cable rear delt pull"],
+    exercises:[
+      {name:"Lat Pulldown",sets:"3x10",cues:["Pull elbows to ribs","Chest up"]},
+      {name:"Landmine T-Bar Row",sets:"3x10",cues:["Neutral spine","Pull toward lower chest","Squeeze back","Gold for thickness"]},
+      {name:"Dumbbell Bicep Curl",sets:"3x12",cues:["No swinging"]},
+      {name:"Hammer Curl",sets:"3x12",cues:["Control the eccentric"]},
+    ]
+  },
+  legs:{
+    warmup:["15 bodyweight squats","10 lunges each leg","20 sec hip circles"],
+    exercises:[
+      {name:"Smith Machine Squat",sets:"3x10",cues:["Feet slightly forward","Go at least parallel","Drive through heels"]},
+      {name:"Romanian Deadlift",sets:"3x10",cues:["Hips back","Feel hamstring stretch","Neutral spine"]},
+      {name:"Cable Leg Curl",sets:"3x12",cues:["Ankle strap","Or DB hamstring curl on bench"]},
+      {name:"Standing Calf Raises",sets:"3x15",cues:["Pause at top","Smith or dumbbells"]},
+    ]
+  },
+  shoulders:{
+    warmup:["Arm swings","Light lateral raises","Light shoulder press"],
+    exercises:[
+      {name:"Dumbbell Shoulder Press",sets:"3x10",cues:["Don't arch back"]},
+      {name:"Dumbbell Lateral Raise",sets:"3x12",cues:["Raise to shoulder height only"]},
+      {name:"Cable Rear Delt Fly",sets:"3x12",cues:["Pull wide","Squeeze upper back"]},
+      {name:"Cable Face Pull",sets:"3x12",cues:["Rope to face level","Elbows high","Controlled reps"]},
+    ]
+  },
+  core:{
+    warmup:["Cat-cow stretches","20 sec plank hold"],
+    exercises:[
+      {name:"Hanging Leg Raises",sets:"3x12",cues:["Controlled","No swinging"]},
+      {name:"Cable Crunch",sets:"3x12",cues:["Curl spine down","Not just arms"]},
+      {name:"Plank",sets:"3x45 sec",cues:["Brace core","Neutral spine"]},
+      {name:"Incline Treadmill Walk",sets:"5-7 min",cues:["Controlled effort","Not max cardio"]},
+    ]
+  },
+};
+const WEEKS=[
+  {num:1,label:"LEARN FORM",dates:"Feb 25 - Mar 1",note:"Focus on technique. Feel every muscle."},
+  {num:2,label:"+1 REP/WEIGHT",dates:"Mar 4-8",note:"Add 1-2 reps per set OR slight weight increase."},
+  {num:3,label:"ADD WEIGHT",dates:"Mar 11-15",note:"+2.5kg if possible. Last set challenging."},
+  {num:4,label:"PUSH LIMITS",dates:"Mar 18-22",note:"Final set close to failure. Clean form always."},
+  {num:5,label:"DELOAD",dates:"Mar 25-29",note:"-10 to 15% weight. Perfect form. Let body recover."},
+];
+const WDAYS=["SUN","MON","TUE","WED","THU","FRI","SAT"];
+
+// ── STATE ─────────────────────────────────────────────────────────────
+let checked={};
+try{checked=JSON.parse(localStorage.getItem("carlo_v4")||"{}");}catch(e){}
+let selected=null;
+let activeWeek=null;
+const TOTAL=25;
+
+function save(){try{localStorage.setItem("carlo_v4",JSON.stringify(checked));}catch(e){}}
+function dayType(m,d){
+  const dow=new Date(2026,m-1,d).getDay();
+  if(dow===0||dow===1)return"rest";
+  if(dow===2)return"chest";
+  if(dow===3)return"back";
+  if(dow===4)return"core";
+  if(dow===5)return"shoulders";
+  return"legs";
+}
+function weekNum(m,d){
+  if(m===2)return 1;
+  if(m===3&&d<=1)return 1;
+  if(m===3&&d<=8)return 2;
+  if(m===3&&d<=15)return 3;
+  if(m===3&&d<=22)return 4;
+  return 5;
+}
+function inRange(m,d){return(m===2&&d>=25)||(m===3&&d<=29);}
+function K(m,d){return m+"-"+d;}
+function totalDone(){return Object.values(checked).filter(Boolean).length;}
+
+// ── CONFETTI ──────────────────────────────────────────────────────────
+function burst(x,y){
+  const wrap=document.createElement("div");
+  wrap.className="confetti-wrap";
+  wrap.style.cssText="left:"+x+"px;top:"+y+"px;";
+  const colors=["#FF4D4D","#FFD700","#4D9FFF","#BF5FFF","#FF8C42","#00E676","#ffffff"];
+  for(let i=0;i<16;i++){
+    const p=document.createElement("div");p.className="cp";
+    const a=(i/16)*Math.PI*2;
+    const r=20+Math.random()*22;
+    p.style.cssText="left:"+Math.cos(a)*r+"px;top:"+Math.sin(a)*r+"px;background:"+colors[i%colors.length]+";animation:cf "+(0.45+Math.random()*0.3)+"s ease-out "+(i*0.02)+"s forwards;";
+    wrap.appendChild(p);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(()=>{if(wrap.parentNode)wrap.parentNode.removeChild(wrap);},1400);
+}
+
+// ── DAY CELL ──────────────────────────────────────────────────────────
+function dayCell(m,d){
+  const ir=inRange(m,d);
+  const t=ir?dayType(m,d):"rest";
+  const col=MC[t];
+  const wn=ir?weekNum(m,d):0;
+  const done=ir&&!!checked[K(m,d)];
+  const isSel=ir&&selected&&selected.month===m&&selected.day===d;
+  const isDeload=wn===5;
+  const bg=!ir?"#0C0C14":done?col.bg+"50":isSel?col.bg+"30":col.lt;
+  const brd=!ir?"#111":done?col.bg+"cc":isSel?col.bg+"cc":col.bg+"40";
+  const nc=!ir?"#1A1A2A":done?"#fff":col.bg;
+  const short=t==="rest"?"":col.label.split(" + ")[0].split(" ").pop().substring(0,4);
+  return(
+    '<div class="day'+(ir?"":" inactive")+(isSel?" selected":"")+('" data-m="'+m+'" data-d="'+d+'"')+
+    ' style="background:'+bg+';border:1px solid '+brd+';">'+
+    (ir?'<div style="font-size:8px;color:#555;margin-bottom:2px;letter-spacing:0.5px;">W'+wn+(isDeload?" R":"")+'</div>':'')+
+    '<div class="title-font" style="font-size:20px;color:'+nc+';line-height:1;margin:1px 0;">'+d+'</div>'+
+    (ir&&t!=="rest"?'<div style="font-size:8px;color:'+(done?"#ffffffaa":"#444")+';margin-top:2px;">'+short+'</div>':'')+
+    (ir&&t!=="rest"?'<div class="check-btn" data-cm="'+m+'" data-cd="'+d+
+      '" style="background:'+(done?"#00E676":"#111")+
+      ';border-color:'+(done?"#00E676":col.bg+"55")+
+      ';color:'+(done?"#000":"#333")+';">'+
+      (done?'<span style="font-size:14px;">&#10003;</span>':'')+'</div>':'')+
+    (done?'<div style="position:absolute;inset:0;border-radius:10px;background:radial-gradient(circle at center,'+col.bg+'20,transparent 70%);pointer-events:none;"></div>':'')+
+    '</div>'
+  );
+}
+
+// ── MAIN RENDER ───────────────────────────────────────────────────────
+function render(){
+  const app=document.getElementById("app");
+  const done=totalDone();
+  const pct=Math.round((done/TOTAL)*100);
+  const R=31, circ=2*Math.PI*R;
+  const sel=selected;
+  const col=sel?MC[sel.type]:null;
+  const wk=sel&&sel.type!=="rest"?WORKOUTS[sel.type]:null;
+  const wkInfo=sel?WEEKS[sel.week-1]:null;
+  let h="";
+
+  // ── HEADER
+  h+='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">';
+  h+='<div>';
+  h+='<div class="title-font" style="font-size:clamp(30px,8vw,52px);line-height:1.05;color:#fff;">CARLO\'S<br/><span style="color:#FF4D4D;">TRAINING</span> PLAN</div>';
+  h+='<div style="margin-top:6px;color:#555;font-size:10px;letter-spacing:1.5px;">FEB 25 - MAR 29 &bull; 2026 &bull; 5-WEEK BLOCK</div>';
+  h+='</div>';
+
+  // Progress ring
+  h+='<div style="text-align:center;flex-shrink:0;">';
+  h+='<div style="position:relative;width:76px;height:76px;">';
+  h+='<svg width="76" height="76" viewBox="0 0 76 76" style="transform:rotate(-90deg);">';
+  h+='<circle cx="38" cy="38" r="'+R+'" fill="none" stroke="#1C1C28" stroke-width="7"/>';
+  h+='<circle cx="38" cy="38" r="'+R+'" fill="none" stroke="#00E676" stroke-width="7" stroke-dasharray="'+circ.toFixed(1)+'" stroke-dashoffset="'+(circ*(1-pct/100)).toFixed(1)+'" stroke-linecap="round"/>';
+  h+='</svg>';
+  h+='<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">';
+  h+='<div class="title-font" style="font-size:20px;color:#00E676;line-height:1;">'+pct+'%</div>';
+  h+='<div style="font-size:8px;color:#555;letter-spacing:1px;">DONE</div>';
+  h+='</div></div>';
+  h+='<div style="font-size:9px;color:#444;margin-top:3px;">'+done+'/'+TOTAL+'</div>';
+  h+='</div></div>';
+
+  // ── WEEK PILLS
+  h+='<div style="display:flex;gap:6px;margin-top:16px;flex-wrap:wrap;">';
+  WEEKS.forEach(w=>{
+    const on=activeWeek===w.num;
+    h+='<div class="week-pill" data-week="'+w.num+'" style="background:'+(on?"#1C1C30":"#111")+';border-color:'+(on?"#4D9FFF":"#222")+';color:'+(on?"#4D9FFF":"#555")+';">W'+w.num+' '+w.label+'</div>';
+  });
+  h+='</div>';
+  if(activeWeek){
+    h+='<div class="slide-up" style="margin-top:9px;background:#141420;border:1px solid #2A2A3A;border-radius:10px;padding:10px 14px;font-size:12px;color:#4D9FFF;">';
+    h+='<span style="color:#555;">'+WEEKS[activeWeek-1].dates+' &mdash; </span>'+WEEKS[activeWeek-1].note+'</div>';
+  }
+
+  // ── LEGEND
+  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center;">';
+  Object.entries(MC).forEach(([key2,v])=>{
+    h+='<div style="display:flex;align-items:center;gap:4px;font-size:9px;color:#444;letter-spacing:0.5px;"><div style="width:8px;height:8px;border-radius:2px;background:'+v.bg+'"></div>'+key2.toUpperCase()+'</div>';
+  });
+  h+='<div style="margin-left:auto;font-size:9px;color:#00E676;display:flex;align-items:center;gap:4px;"><div style="width:16px;height:16px;border-radius:50%;background:#00E676;display:flex;align-items:center;justify-content:center;font-size:10px;color:#000;font-weight:900;">&#10003;</div>MARK DONE</div>';
+  h+='</div>';
+
+  // ── FEBRUARY
+  h+='<div style="margin-top:18px;">';
+  h+='<div class="title-font" style="font-size:13px;letter-spacing:2px;color:#2A2A3A;margin-bottom:8px;">FEBRUARY 2026</div>';
+  h+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">';
+  WDAYS.forEach(d=>{h+='<div style="text-align:center;font-size:8px;color:#2A2A3A;letter-spacing:1px;padding-bottom:3px;">'+d+'</div>';});
+  h+='<div></div><div></div>';
+  [25,26,27,28].forEach(d=>{h+=dayCell(2,d);});
+  // Mar 1 & 2 as faded tail
+  h+='<div style="background:#0C0C14;border:1px solid #161620;border-radius:10px;padding:8px 3px 6px;text-align:center;opacity:0.3;">';
+  h+='<div style="font-size:8px;color:#333;margin-bottom:2px;">W1</div><div class="title-font" style="font-size:20px;color:#222;">1</div><div style="font-size:8px;color:#333;margin-top:2px;">REST</div></div>';
+  h+='<div style="background:#0C0C14;border:1px solid #111;border-radius:10px;padding:8px 3px;text-align:center;opacity:0.15;"><div class="title-font" style="font-size:20px;color:#1A1A1A;">2</div></div>';
+  h+='</div></div>';
+
+  // ── MARCH
+  h+='<div style="margin-top:14px;">';
+  h+='<div class="title-font" style="font-size:13px;letter-spacing:2px;color:#2A2A3A;margin-bottom:8px;">MARCH 2026</div>';
+  h+='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">';
+  WDAYS.forEach(d=>{h+='<div style="text-align:center;font-size:8px;color:#2A2A3A;letter-spacing:1px;padding-bottom:3px;">'+d+'</div>';});
+  for(let d=1;d<=31;d++){h+=dayCell(3,d);}
+  h+='</div></div>';
+
+  // ── DETAIL PANEL
+  if(sel){
+    h+='<div class="panel slide-up" style="margin-top:0;border:1px solid '+col.bg+'33;border-top:3px solid '+col.bg+';background:#0E0E18;">';
+    // Panel header
+    h+='<div style="background:'+col.bg+'10;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid '+col.bg+'18;flex-wrap:wrap;gap:10px;">';
+    h+='<div>';
+    h+='<div class="title-font" style="font-size:22px;color:'+col.bg+';line-height:1;">'+col.label+'</div>';
+    h+='<div style="font-size:10px;color:#555;margin-top:3px;">'+(sel.month===2?"FEB":"MAR")+' '+sel.day+' &bull; WEEK '+sel.week+' &bull; '+wkInfo.label+'</div>';
+    h+='</div>';
+    h+='<div style="display:flex;align-items:center;gap:8px;">';
+    if(sel.type!=="rest"){
+      const isDone=!!checked[K(sel.month,sel.day)];
+      h+='<button class="big-check" id="bigcheck" style="background:'+(isDone?"#00E676":"transparent")+';border-color:'+(isDone?"#00E676":col.bg)+';color:'+(isDone?"#000":col.bg)+'">'+(isDone?"&#10003; DONE!":"MARK DONE")+'</button>';
+    }
+    h+='<button onclick="closePanel()" style="background:#1A1A2A;border:1px solid #2A2A3A;border-radius:8px;padding:7px 13px;color:#666;font-size:14px;cursor:pointer;touch-action:manipulation;">&#10005;</button>';
+    h+='</div></div>';
+
+    if(sel.type==="rest"){
+      h+='<div style="padding:28px;text-align:center;">';
+      h+='<div style="font-size:40px;margin-bottom:10px;">&#128564;</div>';
+      h+='<div class="title-font" style="font-size:22px;color:#333;letter-spacing:2px;">REST &amp; RECOVER</div>';
+      h+='<div style="color:#555;margin-top:8px;font-size:13px;line-height:1.6;">Sleep 6-7 hours.<br/>Muscles grow when you rest, not when you train.</div>';
+      h+='</div>';
+    } else if(wk){
+      h+='<div style="padding:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;">';
+      // Warmup column
+      h+='<div>';
+      h+='<div style="font-size:10px;letter-spacing:1.5px;color:#555;margin-bottom:10px;font-weight:700;">WARMUP - 5 MINS</div>';
+      wk.warmup.forEach((item,i)=>{
+        h+='<div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid #141420;">';
+        h+='<div style="min-width:18px;height:18px;background:#141420;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#555;flex-shrink:0;">'+(i+1)+'</div>';
+        h+='<div style="font-size:12px;color:#777;line-height:1.5;">'+item+'</div></div>';
+      });
+      h+='<div style="margin-top:12px;padding:11px;background:#FF4D4D0C;border:1px solid #FF4D4D1A;border-radius:10px;">';
+      h+='<div style="font-size:10px;color:#FF4D4D;letter-spacing:1px;margin-bottom:5px;font-weight:700;">STRUCTURE</div>';
+      h+='<div style="font-size:11px;color:#555;line-height:1.9;">45-60 sec rest between sets<br/>8-12 reps target range<br/>Track weight used each session</div></div>';
+      h+='</div>';
+      // Exercises column
+      h+='<div>';
+      h+='<div style="font-size:10px;letter-spacing:1.5px;color:#555;margin-bottom:10px;font-weight:700;">WORKOUT - 25 MINS</div>';
+      wk.exercises.forEach((ex,i)=>{
+        h+='<div class="ex-row" style="background:#0B0B15;border:1px solid '+col.bg+'18;">';
+        h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">';
+        h+='<div style="font-weight:600;font-size:12px;color:#ccc;"><span class="title-font" style="font-size:15px;color:'+col.bg+';margin-right:5px;">'+(i+1)+'</span>'+ex.name+'</div>';
+        h+='<div style="background:'+col.bg+'20;color:'+col.bg+';font-size:10px;padding:2px 7px;border-radius:4px;letter-spacing:0.5px;font-weight:700;white-space:nowrap;">'+ex.sets+'</div>';
+        h+='</div>';
+        h+='<div>'+ex.cues.map(c=>'<span class="cue-tag">'+c+'</span>').join("")+'</div>';
+        h+='</div>';
+      });
+      h+='</div></div>';
+    }
+    h+='</div>';
+  } else {
+    h+='<div style="text-align:center;padding:10px 0 16px;color:#222;font-size:10px;letter-spacing:1.5px;">TAP A DAY TO VIEW WORKOUT &bull; TAP CIRCLE TO MARK DONE</div>';
+  }
+
+  // ── FOOTER
+  h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">';
+  h+='<div style="flex:1;min-width:140px;background:#0E0E18;border:1px solid #1A1A2A;border-radius:12px;padding:13px 14px;">';
+  h+='<div style="font-size:9px;color:#444;letter-spacing:1.5px;margin-bottom:5px;font-weight:700;">NUTRITION</div>';
+  h+='<div style="font-size:11px;color:#555;line-height:1.9;">Palm protein &bull; Fist rice<br/>Vegetables &bull; Water only</div></div>';
+  h+='<div style="flex:2;min-width:200px;background:#0F0A14;border:1px solid #2A1A3A;border-left:3px solid #BF5FFF;border-radius:12px;padding:13px 14px;">';
+  h+='<div style="font-size:9px;color:#BF5FFF;letter-spacing:1.5px;margin-bottom:5px;font-weight:700;">CARLO\'S SECRET WEAPON</div>';
+  h+='<div style="font-size:11px;color:#777;line-height:1.7;">Fix sleep to <span style="color:#BF5FFF;font-weight:700;">6-7 hours</span> and results will <span style="color:#BF5FFF;font-weight:700;">DOUBLE</span>. Real visible size after 8-12 weeks.</div></div>';
+  h+='<div style="flex:1;min-width:140px;background:#0E0E18;border:1px solid #1A1A2A;border-radius:12px;padding:13px 14px;">';
+  h+='<div style="font-size:9px;color:#444;letter-spacing:1.5px;margin-bottom:5px;font-weight:700;">AFTER 30 DAYS</div>';
+  h+='<div style="font-size:11px;color:#555;line-height:1.9;">Better posture &bull; Firmness<br/>Strength &bull; Energy</div></div>';
+  h+='</div>';
+
+  app.innerHTML=h;
+
+  // ── ATTACH EVENTS
+  app.querySelectorAll(".week-pill").forEach(el=>{
+    el.addEventListener("click",function(){
+      const w=parseInt(this.dataset.week);
+      activeWeek=activeWeek===w?null:w;
+      render();
+    });
+  });
+
+  app.querySelectorAll(".day[data-m]").forEach(el=>{
+    el.addEventListener("click",function(){
+      const m=parseInt(this.dataset.m),d=parseInt(this.dataset.d);
+      if(!inRange(m,d))return;
+      if(selected&&selected.month===m&&selected.day===d){selected=null;}
+      else{selected={month:m,day:d,type:dayType(m,d),week:weekNum(m,d)};}
+      render();
+    });
+  });
+
+  app.querySelectorAll(".check-btn[data-cm]").forEach(el=>{
+    el.addEventListener("click",function(e){
+      e.stopPropagation();
+      const m=parseInt(this.dataset.cm),d=parseInt(this.dataset.cd);
+      const was=!!checked[K(m,d)];
+      checked[K(m,d)]=!was;
+      save();
+      if(!was){
+        const r=this.getBoundingClientRect();
+        burst(r.left+r.width/2,r.top+r.height/2);
+      }
+      render();
+    });
+  });
+
+  const bc=document.getElementById("bigcheck");
+  if(bc&&sel){
+    bc.addEventListener("click",function(e){
+      const was=!!checked[K(sel.month,sel.day)];
+      checked[K(sel.month,sel.day)]=!was;
+      save();
+      if(!was){const r=bc.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2);}
+      render();
+    });
+  }
+}
+
+function closePanel(){selected=null;render();}
+window.closePanel=closePanel;
+
+// Init
+render();
+</script>
+</body>
+</html>
